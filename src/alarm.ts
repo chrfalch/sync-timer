@@ -11,7 +11,7 @@ const RAMP_SECONDS = 0.005;
 let context: AudioContext | null = null;
 
 export function shouldRing(prev: CountdownState, next: CountdownState): boolean {
-  return next.cycles > prev.cycles;
+  return !prev.finished && next.finished;
 }
 
 // AudioContext is absent on native platforms, so this also covers non-web.
