@@ -142,9 +142,9 @@ const createStyles = (c: Palette) => StyleSheet.create({
     maxWidth: 480,
     backgroundColor: c.panel,
     borderRadius: 16,
-    padding: 32,
+    padding: 16,
     alignItems: 'center',
-    gap: 16,
+    gap: 8,
   },
   segments: {
     flexDirection: 'row',
@@ -179,7 +179,7 @@ const createStyles = (c: Palette) => StyleSheet.create({
     color: c.muted,
   },
   clock: {
-    fontSize: 120,
+    fontSize: 88,
     fontWeight: '700',
     color: c.strong,
     fontVariant: ['tabular-nums'],
@@ -195,7 +195,7 @@ const createStyles = (c: Palette) => StyleSheet.create({
   buttons: {
     flexDirection: 'row',
     gap: 12,
-    marginTop: 8,
+    marginTop: 4,
     flexWrap: 'wrap',
     justifyContent: 'center',
   },
