@@ -33,3 +33,7 @@ export function tick(state: CountdownState, elapsedMs: number): CountdownState {
   }
   return { ...state, remainingMs: state.durationMs, running: false, cycles: state.cycles + 1 };
 }
+
+export function setDuration(state: CountdownState, durationMs: number): CountdownState {
+  return { ...createCountdown(durationMs), cycles: state.cycles };
+}
