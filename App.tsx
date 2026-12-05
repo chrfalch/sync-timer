@@ -1,6 +1,13 @@
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import {
   createCountdown,
   CountdownState,
@@ -11,6 +18,7 @@ import {
   tick,
 } from './src/countdown';
 import { playAlarm, shouldRing, unlockAlarm } from './src/alarm';
+import { fitScale } from './src/layout';
 
 const FRAME_MS = 100;
 const DURATION_OPTIONS_MS = [30000, 60000, 90000];
@@ -19,7 +27,14 @@ export default function App() {
   const [state, setState] = useState<CountdownState>(() => createCountdown());
   const lastTimeRef = useRef<number | null>(null);
   const previousStateRef = useRef(state);
-  const styles = useColorScheme() === 'dark' ? darkStyles : lightStyles;
+  const scheme = useColorScheme();
+  const { width, height } = useWindowDimensions();
+  // Rounded so a drag-resize rebuilds the styles in steps, not on every pixel.
+  const scale = Math.round(fitScale(width, height) * 20) / 20;
+  const styles = useMemo(
+    () => createStyles(scheme === 'dark' ? dark : light, scale),
+    [scheme, scale],
+  );
 
   useEffect(() => {
     if (!state.running) {
@@ -129,35 +144,35 @@ const dark: Palette = {
   secondary: '#374151',
 };
 
-const createStyles = (c: Palette) => StyleSheet.create({
+const createStyles = (c: Palette, s: number) => StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: c.screen,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 16,
+    paddingHorizontal: 16 * s,
   },
   panel: {
     width: '100%',
-    maxWidth: 480,
+    maxWidth: 480 * s,
     backgroundColor: c.panel,
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 16 * s,
+    padding: 16 * s,
     alignItems: 'center',
-    gap: 8,
+    gap: 8 * s,
   },
   segments: {
     flexDirection: 'row',
-    gap: 4,
-    padding: 4,
-    borderRadius: 10,
+    gap: 4 * s,
+    padding: 4 * s,
+    borderRadius: 10 * s,
     backgroundColor: c.secondary,
   },
   segment: {
-    minWidth: 64,
-    minHeight: 36,
-    paddingHorizontal: 16,
-    borderRadius: 8,
+    minWidth: 64 * s,
+    minHeight: 36 * s,
+    paddingHorizontal: 16 * s,
+    borderRadius: 8 * s,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -166,26 +181,26 @@ const createStyles = (c: Palette) => StyleSheet.create({
   },
   segmentText: {
     color: c.strong,
-    fontSize: 16,
+    fontSize: 16 * s,
     fontWeight: '600',
   },
   segmentSelectedText: {
     color: '#FFFFFF',
-    fontSize: 16,
+    fontSize: 16 * s,
     fontWeight: '600',
   },
   label: {
-    fontSize: 18,
+    fontSize: 18 * s,
     color: c.muted,
   },
   clock: {
-    fontSize: 88,
+    fontSize: 88 * s,
     fontWeight: '700',
     color: c.strong,
     fontVariant: ['tabular-nums'],
   },
   cycles: {
-    fontSize: 18,
+    fontSize: 18 * s,
     color: c.muted,
   },
   cyclesValue: {
@@ -194,16 +209,16 @@ const createStyles = (c: Palette) => StyleSheet.create({
   },
   buttons: {
     flexDirection: 'row',
-    gap: 12,
-    marginTop: 4,
+    gap: 12 * s,
+    marginTop: 4 * s,
     flexWrap: 'wrap',
     justifyContent: 'center',
   },
   button: {
-    minWidth: 140,
-    minHeight: 48,
-    paddingHorizontal: 24,
-    borderRadius: 10,
+    minWidth: 140 * s,
+    minHeight: 48 * s,
+    paddingHorizontal: 24 * s,
+    borderRadius: 10 * s,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -212,7 +227,7 @@ const createStyles = (c: Palette) => StyleSheet.create({
   },
   primaryText: {
     color: '#FFFFFF',
-    fontSize: 18,
+    fontSize: 18 * s,
     fontWeight: '600',
   },
   secondary: {
@@ -220,13 +235,10 @@ const createStyles = (c: Palette) => StyleSheet.create({
   },
   secondaryText: {
     color: c.strong,
-    fontSize: 18,
+    fontSize: 18 * s,
     fontWeight: '600',
   },
   pressed: {
     opacity: 0.7,
   },
 });
-
-const lightStyles = createStyles(light);
-const darkStyles = createStyles(dark);
