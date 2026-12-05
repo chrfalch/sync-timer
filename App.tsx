@@ -6,15 +6,19 @@ import {
   CountdownState,
   pause,
   reset,
+  setDuration,
   start,
   tick,
 } from './src/countdown';
+import { playAlarm, shouldRing, unlockAlarm } from './src/alarm';
 
 const FRAME_MS = 100;
+const DURATION_OPTIONS_MS = [30000, 60000, 90000];
 
 export default function App() {
   const [state, setState] = useState<CountdownState>(() => createCountdown());
   const lastTimeRef = useRef<number | null>(null);
+  const previousStateRef = useRef(state);
   const styles = useColorScheme() === 'dark' ? darkStyles : lightStyles;
 
   useEffect(() => {
@@ -32,11 +36,40 @@ export default function App() {
     return () => clearInterval(id);
   }, [state.running]);
 
+  useEffect(() => {
+    if (shouldRing(previousStateRef.current, state)) {
+      playAlarm();
+    }
+    previousStateRef.current = state;
+  }, [state]);
+
   const seconds = Math.ceil(state.remainingMs / 1000);
 
   return (
     <View style={styles.screen}>
       <View style={styles.panel}>
+        <View style={styles.segments}>
+          {DURATION_OPTIONS_MS.map((durationMs) => {
+            const selected = durationMs === state.durationMs;
+            return (
+              <Pressable
+                key={durationMs}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
+                onPress={() => setState((current) => setDuration(current, durationMs))}
+                style={({ pressed }) => [
+                  styles.segment,
+                  selected && styles.segmentSelected,
+                  pressed && styles.pressed,
+                ]}
+              >
+                <Text style={selected ? styles.segmentSelectedText : styles.segmentText}>
+                  {durationMs / 1000}s
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
         <Text style={styles.label}>Update time</Text>
         <Text style={styles.clock}>
           {String(seconds).padStart(2, '0')}
@@ -47,7 +80,12 @@ export default function App() {
         <View style={styles.buttons}>
           <Pressable
             accessibilityRole="button"
-            onPress={() => setState((current) => (current.running ? pause(current) : start(current)))}
+            onPress={() => {
+              if (!state.running) {
+                unlockAlarm();
+              }
+              setState((current) => (current.running ? pause(current) : start(current)));
+            }}
             style={({ pressed }) => [styles.button, styles.primary, pressed && styles.pressed]}
           >
             <Text style={styles.primaryText}>{state.running ? 'Pause' : 'Start'}</Text>
@@ -107,6 +145,34 @@ const createStyles = (c: Palette) => StyleSheet.create({
     padding: 32,
     alignItems: 'center',
     gap: 16,
+  },
+  segments: {
+    flexDirection: 'row',
+    gap: 4,
+    padding: 4,
+    borderRadius: 10,
+    backgroundColor: c.secondary,
+  },
+  segment: {
+    minWidth: 64,
+    minHeight: 36,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  segmentSelected: {
+    backgroundColor: '#2563EB',
+  },
+  segmentText: {
+    color: c.strong,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  segmentSelectedText: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '600',
   },
   label: {
     fontSize: 18,
