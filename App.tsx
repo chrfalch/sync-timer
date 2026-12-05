@@ -89,9 +89,6 @@ export default function App() {
         <Text style={styles.clock}>
           {String(seconds).padStart(2, '0')}
         </Text>
-        <Text style={styles.cycles}>
-          Updates run: <Text style={styles.cyclesValue}>{state.cycles}</Text>
-        </Text>
         <View style={styles.buttons}>
           <Pressable
             accessibilityRole="button"
@@ -198,14 +195,6 @@ const createStyles = (c: Palette, s: number) => StyleSheet.create({
     fontWeight: '700',
     color: c.strong,
     fontVariant: ['tabular-nums'],
-  },
-  cycles: {
-    fontSize: 18 * s,
-    color: c.muted,
-  },
-  cyclesValue: {
-    fontWeight: '700',
-    color: c.strong,
   },
   buttons: {
     flexDirection: 'row',

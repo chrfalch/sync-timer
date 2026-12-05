@@ -8,12 +8,12 @@ import {
 } from './countdown';
 
 describe('createCountdown', () => {
-  it('starts stopped at 30 seconds with zero cycles', () => {
+  it('starts stopped at 30 seconds and not finished', () => {
     expect(createCountdown()).toEqual({
       durationMs: 30000,
       remainingMs: 30000,
       running: false,
-      cycles: 0,
+      finished: false,
     });
   });
 });
@@ -23,12 +23,12 @@ describe('start and tick', () => {
     const state = tick(start(createCountdown()), 1000);
     expect(state.remainingMs).toBe(29000);
     expect(state.running).toBe(true);
+    expect(state.finished).toBe(false);
   });
 
   it('ignores ticks while stopped', () => {
-    const state = tick(createCountdown(), 1000);
-    expect(state.remainingMs).toBe(30000);
-    expect(state.cycles).toBe(0);
+    const idle = createCountdown();
+    expect(tick(idle, 1000)).toBe(idle);
   });
 });
 
@@ -39,47 +39,50 @@ describe('pause', () => {
     expect(paused.remainingMs).toBe(26000);
     expect(tick(paused, 5000).remainingMs).toBe(26000);
   });
+
+  it('keeps a finished countdown finished', () => {
+    const finished = tick(start(createCountdown()), 30000);
+    expect(pause(finished).finished).toBe(true);
+  });
 });
 
 describe('reset', () => {
-  it('restores 30 seconds, stops, and clears the cycle count', () => {
+  it('restores 30 seconds, stops, and is not finished', () => {
     const state = reset(tick(start(createCountdown()), 10000));
     expect(state).toEqual({
       durationMs: 30000,
       remainingMs: 30000,
       running: false,
-      cycles: 0,
+      finished: false,
     });
+  });
+
+  it('clears a finish', () => {
+    const finished = tick(start(createCountdown()), 30000);
+    expect(reset(finished).finished).toBe(false);
   });
 });
 
-describe('cycle count', () => {
-  it('completes a cycle when remaining time reaches zero', () => {
+describe('finishing', () => {
+  it('finishes, stops and rearms when remaining time reaches zero', () => {
     const state = tick(start(createCountdown()), 30000);
-    expect(state.cycles).toBe(1);
+    expect(state.finished).toBe(true);
     expect(state.remainingMs).toBe(30000);
     expect(state.running).toBe(false);
   });
 
-  it('counts one cycle for a tick that passes zero, and drops the excess', () => {
+  it('finishes once for a tick that passes zero, and drops the excess', () => {
     const state = tick(start(createCountdown()), 31500);
-    expect(state.cycles).toBe(1);
+    expect(state.finished).toBe(true);
     expect(state.remainingMs).toBe(30000);
+    expect(state.running).toBe(false);
   });
 
-  it('counts each completed cycle across starts', () => {
-    let state = createCountdown();
-    for (let i = 0; i < 3; i += 1) {
-      state = tick(start(state), 30000);
-    }
-    expect(state.cycles).toBe(3);
-  });
-
-  it('keeps the count when a cycle is paused partway', () => {
-    let state = tick(start(createCountdown()), 30000);
-    state = pause(tick(start(state), 10000));
-    expect(state.cycles).toBe(1);
-    expect(state.remainingMs).toBe(20000);
+  it('clears the finish when started again', () => {
+    const finished = tick(start(createCountdown()), 30000);
+    const restarted = start(finished);
+    expect(restarted.finished).toBe(false);
+    expect(restarted.running).toBe(true);
   });
 });
 
@@ -89,19 +92,19 @@ describe.each([60000, 90000])('a %d ms update time', (durationMs) => {
       durationMs,
       remainingMs: durationMs,
       running: false,
-      cycles: 0,
+      finished: false,
     });
   });
 
-  it('does not finish a cycle before the chosen length', () => {
+  it('does not finish before the chosen length', () => {
     const state = tick(start(createCountdown(durationMs)), durationMs - 1);
-    expect(state.cycles).toBe(0);
+    expect(state.finished).toBe(false);
     expect(state.remainingMs).toBe(1);
   });
 
-  it('finishes a cycle at the chosen length and rearms to it', () => {
+  it('finishes at the chosen length and rearms to it', () => {
     const state = tick(start(createCountdown(durationMs)), durationMs);
-    expect(state.cycles).toBe(1);
+    expect(state.finished).toBe(true);
     expect(state.remainingMs).toBe(durationMs);
   });
 
@@ -118,16 +121,12 @@ describe('setDuration', () => {
       durationMs: 60000,
       remainingMs: 60000,
       running: false,
-      cycles: 0,
+      finished: false,
     });
   });
 
-  it('keeps the cycle count', () => {
-    let state = tick(start(createCountdown()), 30000);
-    state = tick(start(state), 30000);
-    state = setDuration(state, 90000);
-    expect(state.cycles).toBe(2);
-    expect(state.durationMs).toBe(90000);
-    expect(state.remainingMs).toBe(90000);
+  it('clears a finish', () => {
+    const finished = tick(start(createCountdown()), 30000);
+    expect(setDuration(finished, 90000).finished).toBe(false);
   });
 });
