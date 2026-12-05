@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import {
   createCountdown,
   CountdownState,
@@ -15,6 +15,7 @@ const FRAME_MS = 100;
 export default function App() {
   const [state, setState] = useState<CountdownState>(() => createCountdown());
   const lastTimeRef = useRef<number | null>(null);
+  const styles = useColorScheme() === 'dark' ? darkStyles : lightStyles;
 
   useEffect(() => {
     if (!state.running) {
@@ -65,10 +66,35 @@ export default function App() {
   );
 }
 
-const styles = StyleSheet.create({
+type Palette = {
+  screen: string;
+  panel: string;
+  muted: string;
+  strong: string;
+  secondary: string;
+};
+
+const light: Palette = {
+  screen: '#F4F5F7',
+  panel: '#FFFFFF',
+  muted: '#4B5563',
+  strong: '#111827',
+  secondary: '#E5E7EB',
+};
+
+// Screen matches Notion's dark page background so the embed blends in.
+const dark: Palette = {
+  screen: '#191919',
+  panel: '#252525',
+  muted: '#9CA3AF',
+  strong: '#F3F4F6',
+  secondary: '#374151',
+};
+
+const createStyles = (c: Palette) => StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#F4F5F7',
+    backgroundColor: c.screen,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 16,
@@ -76,7 +102,7 @@ const styles = StyleSheet.create({
   panel: {
     width: '100%',
     maxWidth: 480,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: c.panel,
     borderRadius: 16,
     padding: 32,
     alignItems: 'center',
@@ -84,21 +110,21 @@ const styles = StyleSheet.create({
   },
   label: {
     fontSize: 18,
-    color: '#4B5563',
+    color: c.muted,
   },
   clock: {
     fontSize: 120,
     fontWeight: '700',
-    color: '#111827',
+    color: c.strong,
     fontVariant: ['tabular-nums'],
   },
   cycles: {
     fontSize: 18,
-    color: '#4B5563',
+    color: c.muted,
   },
   cyclesValue: {
     fontWeight: '700',
-    color: '#111827',
+    color: c.strong,
   },
   buttons: {
     flexDirection: 'row',
@@ -124,10 +150,10 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   secondary: {
-    backgroundColor: '#E5E7EB',
+    backgroundColor: c.secondary,
   },
   secondaryText: {
-    color: '#111827',
+    color: c.strong,
     fontSize: 18,
     fontWeight: '600',
   },
@@ -135,3 +161,6 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
 });
+
+const lightStyles = createStyles(light);
+const darkStyles = createStyles(dark);
