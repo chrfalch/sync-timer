@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         Sticky sync timer for Notion
 // @namespace    https://sync-timer-app.expo.app/
-// @version      0.2.0
-// @description  When a Notion page embeds the sync timer, show the timer in a fixed corner of the window so it stays visible while the page scrolls.
+// @version      0.3.0
+// @description  Show the sync timer in a fixed corner of the window on Notion pages titled "Sync Meeting" or embedding the timer, so it stays visible while the page scrolls.
 // @match        https://www.notion.so/*
 // @match        https://app.notion.com/*
 // @match        https://*.notion.site/*
-// @grant        none
+// @grant        GM_registerMenuCommand
 // @run-at       document-idle
 // @noframes
 // @downloadURL  https://sync-timer-app.expo.app/sticky-sync-timer.user.js
@@ -32,10 +32,14 @@
   // Notion re-renders blocks by removing and re-adding them. Removing the
   // floating timer at once would restart its countdown.
   const REMOVAL_GRACE_MS = 2000;
+  const SYNC_MEETING_TITLE = /sync meeting/i;
 
   let state = loadState();
   let ui = null;
   let removalTimeout = null;
+  // Notion opens other pages without a reload, so a timer shown from the menu
+  // stays only on the page where it was asked for.
+  let menuShownPath = null;
 
   // localStorage throws in some privacy settings; the timer must still work there.
   function loadState() {
@@ -292,9 +296,19 @@
     for (const type of DRAG_END_EVENTS) window.addEventListener(type, stop);
   }
 
+  // A sync meeting page gets the timer without an embed, so the Notion template
+  // can stay as it is and only presenters with this script see a timer.
+  function isWanted(timers) {
+    return (
+      timers.length > 0 ||
+      SYNC_MEETING_TITLE.test(document.title) ||
+      location.pathname === menuShownPath
+    );
+  }
+
   function removeFloatingTimer() {
     removalTimeout = null;
-    if (embeddedTimers().length > 0) return;
+    if (isWanted(embeddedTimers())) return;
     ui.container.remove();
     ui = null;
   }
@@ -330,7 +344,7 @@
       if (frame.style.visibility !== 'hidden') frame.style.visibility = 'hidden';
       observer.observe(frame, { attributes: true, attributeFilter: ['style'] });
     }
-    if (timers.length > 0) {
+    if (isWanted(timers)) {
       clearTimeout(removalTimeout);
       removalTimeout = null;
       if (!ui?.container.isConnected) {
@@ -344,8 +358,23 @@
 
   const observer = new MutationObserver(update);
   observeOnlyBody();
+  // Notion changes the title without touching the body when it opens another page.
+  // A separate observer, because observeOnlyBody disconnects the other one.
+  new MutationObserver(update).observe(document.head, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+  });
   window.addEventListener('resize', () => {
     if (ui) render();
   });
+  if (typeof GM_registerMenuCommand === 'function') {
+    GM_registerMenuCommand('Show sync timer', () => {
+      menuShownPath = location.pathname;
+      setState({ hidden: false });
+      saveState();
+      update();
+    });
+  }
   update();
 })();
