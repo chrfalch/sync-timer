@@ -8,6 +8,8 @@ In a long Notion page, the timer embed scrolls out of view. Shared in Google Mee
 
 The presenter script keeps the timer in a corner of the window while the page scrolls. It needs the [Tampermonkey](https://www.tampermonkey.net/) browser extension. Open https://sync-timer-app.expo.app/sticky-sync-timer.user.js and Tampermonkey offers to install it.
 
+The timer appears by itself on any Notion page whose title contains "Sync Meeting", so the page needs no timer embed. On other pages, choose **Show sync timer** in the Tampermonkey menu.
+
 The bar on top of the timer has two buttons:
 
 - **Move** (↻) puts the timer in the next corner, clockwise.

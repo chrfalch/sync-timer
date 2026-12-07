@@ -698,4 +698,211 @@ describe('sticky sync timer userscript', () => {
       expect(size()).toEqual({ width: '340px', height: '300px' });
     });
   });
+
+  describe('without an embed', () => {
+    const SYNC_MEETING = '2026-12-03 Sync Meeting | Notion';
+    const OTHER_PAGE = 'Weekly planning | Notion';
+
+    type MenuCommandArgs = [label: string, onClick: () => void];
+
+    // Tampermonkey provides GM_registerMenuCommand as a global when the script grants it.
+    function provideMenu() {
+      const register = jest.fn<void, MenuCommandArgs>();
+      Object.assign(page, { GM_registerMenuCommand: register });
+      return register;
+    }
+
+    function chooseShowSyncTimer(register: jest.Mock<void, MenuCommandArgs>) {
+      const [, onClick] = register.mock.calls[0];
+      onClick();
+    }
+
+    function floatingFrames() {
+      return [...doc.querySelectorAll<HTMLIFrameElement>('[data-sticky-sync-timer-container] iframe')];
+    }
+
+    it('grants the menu command it uses', () => {
+      expect(SCRIPT).toMatch(/^\/\/ @grant\s+GM_registerMenuCommand$/m);
+      expect(SCRIPT).not.toMatch(/^\/\/ @grant\s+none$/m);
+    });
+
+    it.each([SYNC_MEETING, 'sync meeting'])('floats the timer on a page titled "%s"', (title) => {
+      doc.title = title;
+      runScript();
+
+      expect(floatingTimer()?.parentElement).toBe(doc.body);
+      expect(timerFrame()?.src).toBe(TIMER_URL);
+    });
+
+    it('does nothing on a page with another title', () => {
+      doc.title = OTHER_PAGE;
+      runScript();
+
+      expect(floatingTimer()).toBeNull();
+    });
+
+    it('floats the timer when the title changes to a sync meeting', async () => {
+      doc.title = OTHER_PAGE;
+      runScript();
+      doc.title = SYNC_MEETING;
+      await flushMutations();
+
+      expect(timerFrame()?.src).toBe(TIMER_URL);
+    });
+
+    it('floats the timer when the text of the title changes to a sync meeting', async () => {
+      doc.title = OTHER_PAGE;
+      runScript();
+      (doc.querySelector('title')!.firstChild as Text).data = SYNC_MEETING;
+      await flushMutations();
+
+      expect(timerFrame()?.src).toBe(TIMER_URL);
+    });
+
+    it('removes the floating timer after the grace period when the title changes away', async () => {
+      useFakeTimeouts();
+      doc.title = SYNC_MEETING;
+      runScript();
+      doc.title = OTHER_PAGE;
+      await flushMutations();
+
+      jest.advanceTimersByTime(REMOVAL_GRACE_MS - 1);
+      expect(timerFrame()?.src).toBe(TIMER_URL);
+
+      jest.advanceTimersByTime(1);
+      expect(floatingTimer()).toBeNull();
+    });
+
+    it('keeps the same timer when the title changes back within the grace period', async () => {
+      useFakeTimeouts();
+      doc.title = SYNC_MEETING;
+      runScript();
+      const frame = timerFrame();
+      expect(frame).not.toBeNull();
+      doc.title = OTHER_PAGE;
+      await flushMutations();
+      jest.advanceTimersByTime(REMOVAL_GRACE_MS - 1);
+      doc.title = SYNC_MEETING;
+      await flushMutations();
+      jest.advanceTimersByTime(REMOVAL_GRACE_MS);
+
+      expect(timerFrame()).toBe(frame);
+    });
+
+    it('still notices title changes after an iframe stops being the timer', async () => {
+      useFakeTimeouts();
+      doc.title = OTHER_PAGE;
+      const embed = addNotionEmbed();
+      runScript();
+      embed.src = 'https://example.org/';
+      await flushMutations();
+      doc.title = SYNC_MEETING;
+      await flushMutations();
+      jest.advanceTimersByTime(REMOVAL_GRACE_MS);
+
+      expect(timerFrame()?.src).toBe(TIMER_URL);
+    });
+
+    it('floats one timer on a sync meeting page that also embeds it', () => {
+      doc.title = SYNC_MEETING;
+      const embed = addNotionEmbed();
+      runScript();
+
+      expect(floatingFrames().map((frame) => frame.src)).toEqual([TIMER_URL]);
+      expect(embed.style.visibility).toBe('hidden');
+    });
+
+    it('keeps the timer on a sync meeting page when its embed goes away', async () => {
+      useFakeTimeouts();
+      doc.title = SYNC_MEETING;
+      const embed = addNotionEmbed();
+      runScript();
+      const frame = timerFrame();
+      embed.parentElement!.remove();
+      await flushMutations();
+      jest.advanceTimersByTime(REMOVAL_GRACE_MS);
+
+      expect(timerFrame()).toBe(frame);
+    });
+
+    it('has working Hide and Move buttons', () => {
+      doc.title = SYNC_MEETING;
+      runScript();
+
+      button('Move timer').click();
+      expect(corner()).toEqual(BOTTOM_LEFT);
+      button('Hide timer').click();
+      expect(isShown(button('Show timer'))).toBe(true);
+      expect(timerFrame()!.style.visibility).toBe('hidden');
+    });
+
+    it('adds a "Show sync timer" menu command once', () => {
+      const register = provideMenu();
+      runScript();
+
+      expect(register).toHaveBeenCalledTimes(1);
+      expect(register).toHaveBeenCalledWith('Show sync timer', expect.any(Function));
+    });
+
+    it('shows the timer from the menu on a page with another title', () => {
+      const register = provideMenu();
+      doc.title = OTHER_PAGE;
+      runScript();
+      expect(floatingTimer()).toBeNull();
+
+      chooseShowSyncTimer(register);
+
+      expect(timerFrame()?.src).toBe(TIMER_URL);
+    });
+
+    it('removes a timer shown from the menu after the grace period once Notion opens another page', async () => {
+      useFakeTimeouts();
+      const register = provideMenu();
+      doc.title = OTHER_PAGE;
+      runScript();
+      chooseShowSyncTimer(register);
+      page.history.pushState(null, '', '/another-page');
+      doc.body.appendChild(doc.createElement('div'));
+      await flushMutations();
+
+      jest.advanceTimersByTime(REMOVAL_GRACE_MS - 1);
+      expect(timerFrame()?.src).toBe(TIMER_URL);
+
+      jest.advanceTimersByTime(1);
+      expect(floatingTimer()).toBeNull();
+    });
+
+    it('shows a hidden timer from the menu and remembers it', () => {
+      page.localStorage.setItem('sticky-sync-timer', JSON.stringify({ hidden: true }));
+      const register = provideMenu();
+      doc.title = OTHER_PAGE;
+      runScript();
+
+      chooseShowSyncTimer(register);
+
+      expect(isShown(timerFrame()!)).toBe(true);
+      expect(isShown(button('Show timer'))).toBe(false);
+      expect(JSON.parse(page.localStorage.getItem('sticky-sync-timer')!).hidden).toBe(false);
+    });
+
+    it('shows the timer from the menu when it is already floating but hidden', () => {
+      const register = provideMenu();
+      doc.title = SYNC_MEETING;
+      runScript();
+      button('Hide timer').click();
+
+      chooseShowSyncTimer(register);
+
+      expect(isShown(timerFrame()!)).toBe(true);
+      expect(isShown(button('Show timer'))).toBe(false);
+    });
+
+    it('runs without the menu command', () => {
+      const embed = addNotionEmbed();
+
+      expect(() => runScript()).not.toThrow();
+      expect(timerFrame()?.src).toBe(TIMER_URL);
+      expect(embed.style.visibility).toBe('hidden');
+    });
+  });
 });
