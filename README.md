@@ -10,8 +10,6 @@ The presenter script keeps the timer in a corner of the window while the page sc
 
 ### Install in Chrome
 
-<!-- Video: add a short screen recording of the steps below here. -->
-
 1. Install [Tampermonkey](https://chromewebstore.google.com/detail/tampermonkey/dhdgffkkebhmkfjojejmpbldmpobfkfo) from the Chrome Web Store.
 2. Let Tampermonkey run user scripts:
    - Chrome 138 or later: right-click the Tampermonkey icon, choose **Manage Extension** and turn on **Allow User Scripts**.
